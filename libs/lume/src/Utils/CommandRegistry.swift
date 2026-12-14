@@ -31,6 +31,9 @@ enum CommandRegistry {
             ReleaseChannelCommand.self,
             Setup.self,
             DumpDocs.self,
+            Screenshot.self,
+            Input.self,
+            ImportUTM.self,
         ]
     }
 }

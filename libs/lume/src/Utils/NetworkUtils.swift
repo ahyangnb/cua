@@ -98,7 +98,7 @@ enum NetworkUtils {
     static func isLocalPortInUse(port: UInt16) -> Bool {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/sbin/lsof")
-        process.arguments = ["-i", ":\(port)", "-sTCP:LISTEN"]
+        process.arguments = ["-nP", "-iTCP:\(port)", "-sTCP:LISTEN"]  // -nP: no DNS/service lookups (slow on a busy host)
 
         let pipe = Pipe()
         process.standardOutput = pipe

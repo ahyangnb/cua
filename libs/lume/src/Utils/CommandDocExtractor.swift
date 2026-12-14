@@ -141,6 +141,9 @@ enum CommandDocExtractor {
             channelDoc,
             setupDoc,
             dumpDocsDoc,
+            screenshotDoc,
+            inputDoc,
+            importUTMDoc,
         ]
     }
 
@@ -353,6 +356,66 @@ enum CommandDocExtractor {
                 ExampleDoc("lume get my-vm"),
                 ExampleDoc("lume get my-vm --format json", "Machine-readable, including the IP address and VNC URL"),
             ]
+        )
+    }
+
+    // MARK: - LocalVM agent control
+
+    private static var screenshotDoc: CommandDoc {
+        CommandDoc(
+            name: "screenshot",
+            abstract: "Capture a running VM's screen as PNG (for AI agents)",
+            discussion: nil,
+            arguments: [ArgumentDoc(name: "name", help: "Name of the VM", type: "String", isOptional: false)],
+            options: [
+                OptionDoc(name: "output", shortName: "o", help: "Output PNG path", type: "String", defaultValue: nil, isOptional: true),
+                OptionDoc(name: "max-width", shortName: nil, help: "Downscale to at most this width", type: "Int", defaultValue: nil, isOptional: true),
+                OptionDoc(name: "storage", shortName: nil, help: "VM storage location name, or a direct path to the VM location", type: "String", defaultValue: nil, isOptional: true),
+            ],
+            flags: [],
+            subcommands: [],
+            examples: [ExampleDoc("lume screenshot my-vm -o screen.png --max-width 1280")]
+        )
+    }
+
+    private static var inputDoc: CommandDoc {
+        CommandDoc(
+            name: "input",
+            abstract: "Send mouse/keyboard input to a running VM (for AI agents)",
+            discussion: "Actions: click, double-click, right-click, move, drag, scroll, type, key, wait. Coordinates are framebuffer pixels.",
+            arguments: [
+                ArgumentDoc(name: "name", help: "Name of the VM", type: "String", isOptional: false),
+                ArgumentDoc(name: "args", help: "Action and its arguments", type: "[String]", isOptional: true),
+            ],
+            options: [
+                OptionDoc(name: "json", shortName: nil, help: "JSON array of actions", type: "String", defaultValue: nil, isOptional: true),
+                OptionDoc(name: "at", shortName: nil, help: "x,y position for scroll", type: "String", defaultValue: nil, isOptional: true),
+                OptionDoc(name: "storage", shortName: nil, help: "VM storage location name, or a direct path to the VM location", type: "String", defaultValue: nil, isOptional: true),
+            ],
+            flags: [],
+            subcommands: [],
+            examples: [
+                ExampleDoc("lume input my-vm click 640 400"),
+                ExampleDoc("lume input my-vm key cmd+space"),
+            ]
+        )
+    }
+
+    private static var importUTMDoc: CommandDoc {
+        CommandDoc(
+            name: "import-utm",
+            abstract: "Import an Apple-virtualization macOS VM from a UTM bundle (.utm)",
+            discussion: "The boot disk is cloned copy-on-write on the same APFS volume; the UTM bundle is not modified.",
+            arguments: [ArgumentDoc(name: "utm-path", help: "Path to the .utm bundle", type: "String", isOptional: false)],
+            options: [
+                OptionDoc(name: "name", shortName: nil, help: "Name for the new VM", type: "String", defaultValue: nil, isOptional: true),
+                OptionDoc(name: "storage", shortName: nil, help: "VM storage location to use", type: "String", defaultValue: nil, isOptional: true),
+                OptionDoc(name: "cpu", shortName: nil, help: "CPU count", type: "Int", defaultValue: "4", isOptional: true),
+                OptionDoc(name: "memory", shortName: nil, help: "Memory, e.g. 8GB", type: "String", defaultValue: nil, isOptional: true),
+            ],
+            flags: [],
+            subcommands: [],
+            examples: [ExampleDoc("lume import-utm ~/VMs/dev.utm --name dev")]
         )
     }
 

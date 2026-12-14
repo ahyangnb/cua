@@ -4,7 +4,11 @@ import Foundation
 @MainActor
 final class UnattendedInstaller {
     // Publish the offline-created administrator to the VM's paired Recovery environment.
-    static let recoveryUserMetadataRefreshCommand = "/usr/sbin/diskutil apfs updatePreboot / >/dev/null"
+    // LocalVM: right after first boot this sometimes fails with -69854 ("A disk with a mount point is
+    // required"). It only refreshes Recovery's user list, so retry a few times and never fail the create on it.
+    static let recoveryUserMetadataRefreshCommand =
+        "for i in 1 2 3 4 5 6; do /usr/sbin/diskutil apfs updatePreboot / >/dev/null 2>&1 && break; "
+        + "/usr/sbin/diskutil apfs updatePreboot /System/Volumes/Data >/dev/null 2>&1 && break; sleep 10; done; true"
 
     static var guestFinalizationScript: String {
         """

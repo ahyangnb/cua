@@ -25,6 +25,14 @@ extension Bundle {
             return bundle
         }
 
+        // 2b. LocalVM: executable started through a symlink (bin/lume, /opt/homebrew/bin/lume)
+        if let exe = Bundle.main.executableURL?.resolvingSymlinksInPath() {
+            let path = exe.deletingLastPathComponent().appendingPathComponent(bundleName).path
+            if let bundle = Bundle(path: path) {
+                return bundle
+            }
+        }
+
         // 3. Development fallback: SPM build directory
         #if DEBUG
         // During development, try the build directory

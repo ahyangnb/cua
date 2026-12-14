@@ -163,6 +163,22 @@ actor VNCClient {
             _ = try await receive(length: Int(nameLen)) // Read and discard server name
         }
 
+        // LocalVM: ask for a fixed pixel format (32bpp little-endian XRGB: bytes B,G,R,X)
+        // so captureFramebuffer() always decodes colours correctly.
+        var pixelFormatMsg = Data([0, 0, 0, 0])  // SetPixelFormat + 3 padding
+        pixelFormatMsg.append(contentsOf: [32, 24, 0, 1])  // bpp, depth, big-endian=0, true-colour=1
+        pixelFormatMsg.append(contentsOf: withUnsafeBytes(of: UInt16(255).bigEndian) { Array($0) })
+        pixelFormatMsg.append(contentsOf: withUnsafeBytes(of: UInt16(255).bigEndian) { Array($0) })
+        pixelFormatMsg.append(contentsOf: withUnsafeBytes(of: UInt16(255).bigEndian) { Array($0) })
+        pixelFormatMsg.append(contentsOf: [16, 8, 0, 0, 0, 0])  // red/green/blue shift + 3 padding
+        try await send(data: pixelFormatMsg)
+        self.bitsPerPixel = 32
+        self.depth = 24
+        self.bigEndianFlag = 0
+        self.redShift = 16
+        self.greenShift = 8
+        self.blueShift = 0
+
         // Send SetEncodings message to request supported encodings
         // Message type 2: SetEncodings
         // Include pseudo-encodings that Apple's VNC server expects
@@ -414,8 +430,9 @@ actor VNCClient {
             if bigEndianFlag != 0 {
                 bitmapInfo = CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Big.rawValue)
             } else {
-                // Little endian: bytes are [B][G][R][X] which CGImage interprets as BGRX
-                bitmapInfo = CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+                // Little endian: bytes are [B][G][R][X] = 32-bit word 0xXXRRGGBB, so the
+                // skipped byte is the most significant one (LocalVM fix: was noneSkipLast).
+                bitmapInfo = CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
             }
         } else if redShift == 0 && greenShift == 8 && blueShift == 16 {
             // RGBA/RGBX format

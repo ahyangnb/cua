@@ -339,6 +339,10 @@ final class LumeMCPServer {
             return .init(readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false)
         case "lume_exec":
             return .init(readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true)
+        case "lume_screenshot":
+            return .init(readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false)
+        case "lume_input":
+            return .init(readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false)
         default:
             return nil
         }
@@ -352,6 +356,52 @@ final class LumeMCPServer {
                 inputSchema: .object([
                     "type": .string("object"),
                     "properties": .object([:])
+                ])
+            ),
+            Tool(
+                name: "lume_screenshot",
+                description: "Capture the screen of a running VM as a PNG image (LocalVM agent control). Coordinates for lume_input are in the returned full-size pixels unless you pass max_width, in which case scale them back by width/max_width.",
+                inputSchema: .object([
+                    "type": .string("object"),
+                    "properties": .object([
+                        "name": .object(["type": .string("string"), "description": .string("Name of the running VM")]),
+                        "max_width": .object(["type": .string("integer"), "description": .string("Downscale the image to at most this width (default 1280)")]),
+                        "format": .object(["type": .string("string"), "enum": .array([.string("jpeg"), .string("png")]), "description": .string("Image format (default jpeg, smaller)")]),
+                        "storage": .object(["type": .string("string"), "description": .string("Optional storage location name or path")])
+                    ]),
+                    "required": .array([.string("name")])
+                ])
+            ),
+            Tool(
+                name: "lume_input",
+                description: "Send mouse and keyboard input to a running VM through VNC (LocalVM agent control). Each action: {action: click|double_click|right_click|move|drag|scroll|type|key|wait, x, y, toX, toY, text, keys (e.g. 'cmd+space', 'return'), direction, amount, milliseconds}. Coordinates are full-size screenshot pixels.",
+                inputSchema: .object([
+                    "type": .string("object"),
+                    "properties": .object([
+                        "name": .object(["type": .string("string"), "description": .string("Name of the running VM")]),
+                        "actions": .object([
+                            "type": .string("array"),
+                            "description": .string("Actions to perform in order"),
+                            "items": .object([
+                                "type": .string("object"),
+                                "properties": .object([
+                                    "action": .object(["type": .string("string")]),
+                                    "x": .object(["type": .string("integer")]),
+                                    "y": .object(["type": .string("integer")]),
+                                    "toX": .object(["type": .string("integer")]),
+                                    "toY": .object(["type": .string("integer")]),
+                                    "text": .object(["type": .string("string")]),
+                                    "keys": .object(["type": .string("string")]),
+                                    "direction": .object(["type": .string("string")]),
+                                    "amount": .object(["type": .string("integer")]),
+                                    "milliseconds": .object(["type": .string("integer")])
+                                ]),
+                                "required": .array([.string("action")])
+                            ])
+                        ]),
+                        "storage": .object(["type": .string("string"), "description": .string("Optional storage location name or path")])
+                    ]),
+                    "required": .array([.string("name"), .string("actions")])
                 ])
             ),
             Tool(
@@ -596,6 +646,10 @@ final class LumeMCPServer {
                 result = try await handleDeleteVM(params.arguments)
             case "lume_exec":
                 result = try await handleExec(params.arguments)
+            case "lume_screenshot":
+                result = try await handleScreenshotTool(params.arguments)
+            case "lume_input":
+                result = try await handleInputTool(params.arguments)
             case "lume_create_vm":
                 result = try await handleCreateVM(params.arguments)
             case "lume_resize_disk":
@@ -659,6 +713,34 @@ final class LumeMCPServer {
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let json = try encoder.encode(vms)
         return CallTool.Result(content: [.text(String(data: json, encoding: .utf8) ?? "[]")])
+    }
+
+    private func handleScreenshotTool(_ args: [String: Value]?) async throws -> CallTool.Result {
+        guard let name = args?["name"]?.stringValue else {
+            return CallTool.Result(content: [.text("Error: 'name' is required")], isError: true)
+        }
+        let maxWidth = args?["max_width"]?.intValue ?? 1280
+        let shot = try await VMControl.screenshot(
+            name: name, storage: args?["storage"]?.stringValue, maxWidth: maxWidth,
+            jpegQuality: args?["format"]?.stringValue == "png" ? nil : 0.8)
+        let shownWidth = min(maxWidth, shot.width)
+        return CallTool.Result(content: [
+            .image(data: shot.png.base64EncodedString(), mimeType: shot.mimeType, metadata: nil),
+            .text("screen \(shot.width)x\(shot.height); image shown at width \(shownWidth) (scale \(String(format: "%.4f", Double(shot.width) / Double(shownWidth))))"),
+        ])
+    }
+
+    private func handleInputTool(_ args: [String: Value]?) async throws -> CallTool.Result {
+        guard let name = args?["name"]?.stringValue else {
+            return CallTool.Result(content: [.text("Error: 'name' is required")], isError: true)
+        }
+        guard let actionsValue = args?["actions"] else {
+            return CallTool.Result(content: [.text("Error: 'actions' is required")], isError: true)
+        }
+        let data = try JSONEncoder().encode(actionsValue)
+        let actions = try JSONDecoder().decode([VMInputAction].self, from: data)
+        let log = try await VMControl.perform(name: name, storage: args?["storage"]?.stringValue, actions: actions)
+        return CallTool.Result(content: [.text("performed: " + log.joined(separator: "; "))])
     }
 
     private func handleGetVM(_ args: [String: Value]?) async throws -> CallTool.Result {

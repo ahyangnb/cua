@@ -136,7 +136,9 @@ final class Server: @unchecked Sendable {
             if method != request.method { return false }
 
             let routeParts = path.split(separator: "/")
-            let requestParts = request.path.split(separator: "/")
+            // LocalVM fix: ignore the query string when matching (?storage=, ?max_width= ...)
+            let requestPathOnly = request.path.split(separator: "?", maxSplits: 1).first ?? ""
+            let requestParts = requestPathOnly.split(separator: "/")
 
             if routeParts.count != requestParts.count { return false }
 
@@ -421,6 +423,33 @@ final class Server: @unchecked Sendable {
                 handler: { [weak self] request in
                     guard let self else { throw HTTPError.internalError }
                     return try await self.handlePush(request.body)
+                }),
+            // LocalVM agent control
+            Route(
+                method: "GET", path: "/lume/vms/:name/screenshot",
+                handler: { [weak self] request in
+                    guard let self else { throw HTTPError.internalError }
+                    let params = self.extractPathParams(pattern: "/lume/vms/:name/screenshot", from: request)
+                    guard let name = params["name"] else {
+                        return HTTPResponse(statusCode: .badRequest, body: "Missing VM name")
+                    }
+                    let storage = self.extractQueryParam(request: request, name: "storage")
+                    let maxWidth = self.extractQueryParam(request: request, name: "max_width").flatMap(Int.init)
+                    let format = self.extractQueryParam(request: request, name: "format") ?? "png"
+                    let quality = self.extractQueryParam(request: request, name: "quality").flatMap(Double.init)
+                    return await self.handleScreenshot(
+                        name: name, storage: storage, maxWidth: maxWidth, format: format, quality: quality)
+                }),
+            Route(
+                method: "POST", path: "/lume/vms/:name/input",
+                handler: { [weak self] request in
+                    guard let self else { throw HTTPError.internalError }
+                    let params = self.extractPathParams(pattern: "/lume/vms/:name/input", from: request)
+                    guard let name = params["name"] else {
+                        return HTTPResponse(statusCode: .badRequest, body: "Missing VM name")
+                    }
+                    let storage = self.extractQueryParam(request: request, name: "storage")
+                    return await self.handleInput(name: name, storage: storage, body: request.body)
                 }),
             Route(
                 method: "GET", path: "/lume/host/status",

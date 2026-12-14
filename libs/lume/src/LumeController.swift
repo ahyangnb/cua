@@ -389,6 +389,11 @@ final class LumeController {
                     // Parse VNC port from URL like "vnc://:password@127.0.0.1:62295"
                     isRunning = true
                     vncUrl = url
+                } else if session.url != nil, RunOwner.lockHeld(vmDir.configPath.url) == true {
+                    // LocalVM: the run still holds the config-file lock, so the session is live even when the
+                    // port probe failed (lsof timing out on a busy host deleted live sessions of running VMs).
+                    isRunning = true
+                    vncUrl = session.url
                 } else {
                     // Stale session file - VNC port not in use, clean it up
                     vmDir.clearSession()
