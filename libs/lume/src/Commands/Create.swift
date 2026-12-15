@@ -74,14 +74,15 @@ struct Create: AsyncParsableCommand {
 
     @Option(
         name: .customLong("network"),
-        help: "Network mode: 'nat' (default), 'bridged' (auto-select interface), or 'bridged:<interface>' (e.g. 'bridged:en0')")
-    var network: String = "nat"
+        help: "Network mode: 'wifi' (preferred when available), 'nat' (otherwise the default), 'bridged' (auto-select interface), or 'bridged:<interface>' (e.g. 'bridged:en0')")
+    var network: String?
 
     private var parsedNetworkMode: NetworkMode {
         get throws {
+            guard let network else { return .preferred }
             guard let mode = NetworkMode.parse(network) else {
                 throw ValidationError(
-                    "Invalid network mode '\(network)'. Expected 'nat', 'bridged', or 'bridged:<interface>'."
+                    "Invalid network mode '\(network)'. Expected 'wifi', 'nat', 'bridged', or 'bridged:<interface>'."
                 )
             }
             try mode.checkStorable()

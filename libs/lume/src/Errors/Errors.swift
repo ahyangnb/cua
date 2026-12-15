@@ -103,6 +103,7 @@ enum VMConfigError: CustomNSError, LocalizedError {
     case invalidDiskSize
     case malformedSizeInput(String)
     case noBridgeInterfaceFound(requested: String?, available: String)
+    case bridgedNetworkingRequiresEntitlement
     
     var errorDescription: String? {
         switch self {
@@ -125,6 +126,8 @@ enum VMConfigError: CustomNSError, LocalizedError {
                 return "Bridge network interface '\(requested)' not found. Available interfaces: \(available)"
             }
             return "No bridge network interfaces available on this host. Available: \(available)"
+        case .bridgedNetworkingRequiresEntitlement:
+            return "Wi-Fi and bridged networking require Apple's restricted com.apple.vm.networking entitlement. This LocalVM engine build is not signed with that entitlement; choose NAT or use an Apple-provisioned build."
         }
     }
     
@@ -140,6 +143,7 @@ enum VMConfigError: CustomNSError, LocalizedError {
         case .invalidDiskSize: return 6
         case .malformedSizeInput: return 7
         case .noBridgeInterfaceFound: return 8
+        case .bridgedNetworkingRequiresEntitlement: return 9
         }
     }
 }

@@ -185,7 +185,7 @@ struct ImportUTM: AsyncParsableCommand {
                 os: "macOS", cpuCount: cpu, memorySize: memBytes, diskSize: diskSize,
                 macAddress: VZMACAddressHelper.random(), display: display,
                 hardwareModel: hw, machineIdentifier: mid)
-            config.setNetworkMode(.nat)
+            config.setNetworkMode(.preferred)
             try vmDir.saveConfig(config)
         } catch {
             try? FileManager.default.removeItem(atPath: vmDir.dir.path)

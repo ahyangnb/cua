@@ -1260,6 +1260,19 @@ class VM {
         try vmDirContext.saveConfig()
     }
 
+    func setNetworkMode(_ newNetworkMode: NetworkMode) throws {
+        // A bridged guest may not have a local DHCP lease. Use the same lock as run().
+        let handle = try FileHandle(forWritingTo: vmDirContext.dir.configPath.url)
+        defer { try? handle.close() }
+        guard flock(handle.fileDescriptor, LOCK_EX | LOCK_NB) == 0 else {
+            throw VMError.alreadyRunning(vmDirContext.name)
+        }
+        var config = try vmDirContext.dir.loadConfig()
+        config.setNetworkMode(newNetworkMode)
+        try vmDirContext.dir.saveConfig(config)
+        vmDirContext.config = config
+    }
+
     func setHardwareModel(_ newHardwareModel: Data) throws {
         guard !isRunning else {
             throw VMError.alreadyRunning(vmDirContext.name)

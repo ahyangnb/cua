@@ -468,8 +468,17 @@ struct Config: ParsableCommand {
         static let configuration = CommandConfiguration(
             commandName: "network",
             abstract: "Manage network settings",
-            subcommands: [Interfaces.self]
+            subcommands: [Interfaces.self, Preferred.self]
         )
+
+        struct Preferred: ParsableCommand {
+            static let configuration = CommandConfiguration(
+                commandName: "preferred", abstract: "Print the default network mode for a new VM")
+
+            func run() throws {
+                print(NetworkMode.preferred.description)
+            }
+        }
 
         struct Interfaces: ParsableCommand {
             static let configuration = CommandConfiguration(
@@ -483,7 +492,7 @@ struct Config: ParsableCommand {
                 if interfaces.isEmpty {
                     print("No bridgeable network interfaces found.")
                     print("")
-                    print("Note: Bridged networking requires the com.apple.vm.networking entitlement.")
+                    print("Note: Wi-Fi-only and bridged networking require the com.apple.vm.networking entitlement.")
                     return
                 }
 

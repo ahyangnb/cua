@@ -414,27 +414,8 @@ class BaseVirtualizationService: VMVirtualizationService {
         switch networkMode {
         case .nat:
             network.attachment = VZNATNetworkDeviceAttachment()
-        case .bridged(let interfaceName):
-            let availableInterfaces = VZBridgedNetworkInterface.networkInterfaces
-            guard let bridgeInterface = availableInterfaces.first(where: { iface in
-                if let name = interfaceName {
-                    return iface.identifier == name
-                }
-                // Auto-select: prefer the first active interface
-                return true
-            }) else {
-                if let name = interfaceName {
-                    let available = availableInterfaces.map { $0.identifier }.joined(separator: ", ")
-                    throw VMConfigError.noBridgeInterfaceFound(
-                        requested: name,
-                        available: available.isEmpty ? "none" : available
-                    )
-                }
-                throw VMConfigError.noBridgeInterfaceFound(
-                    requested: nil,
-                    available: "none"
-                )
-            }
+        case .wifi, .bridged:
+            let bridgeInterface = try networkMode.bridgeInterface()
             Logger.info(
                 "Using bridged network interface",
                 metadata: [

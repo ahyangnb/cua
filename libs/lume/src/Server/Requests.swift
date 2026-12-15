@@ -5,7 +5,7 @@ import Virtualization
 private func parseNetworkModeString(_ value: String) throws -> NetworkMode {
     guard let mode = NetworkMode.parse(value) else {
         throw ValidationError(
-            "Invalid network mode '\(value)'. Expected 'nat', 'bridged', 'bridged:<interface>' or 'gateway:<socket path>'."
+            "Invalid network mode '\(value)'. Expected 'wifi', 'nat', 'bridged', 'bridged:<interface>' or 'gateway:<socket path>'."
         )
     }
     return mode
@@ -175,7 +175,7 @@ struct CreateVMRequest: Codable {
 
     func parseNetworkMode() throws -> NetworkMode {
         guard let network else {
-            return .nat
+            return .preferred
         }
         let mode = try parseNetworkModeString(network)
         try mode.checkStorable()
@@ -188,12 +188,13 @@ struct SetVMRequest: Codable {
     let memory: String?
     let diskSize: String?
     let display: String?
+    let network: String?
     let storage: String?
     let noBackup: Bool?
     let keepBackup: Bool?
     let dryRun: Bool?
 
-    func parse() throws -> (memory: UInt64?, diskSize: UInt64?, display: VMDisplayResolution?) {
+    func parse() throws -> (memory: UInt64?, diskSize: UInt64?, display: VMDisplayResolution?, networkMode: NetworkMode?) {
         return (
             memory: try memory.map { try parseSize($0) },
             diskSize: try diskSize.map { try parseSize($0) },
@@ -203,6 +204,11 @@ struct SetVMRequest: Codable {
                         "Invalid display resolution format: \($0). Expected format: WIDTHxHEIGHT")
                 }
                 return resolution
+            },
+            networkMode: try network.map { value in
+                let mode = try parseNetworkModeString(value)
+                try mode.checkStorable()
+                return mode
             }
         )
     }

@@ -671,7 +671,7 @@ final class LumeController {
         debugDir: String? = nil,
         noDisplay: Bool = true,
         vncPort: Int = 0,
-        networkMode: NetworkMode = .nat
+        networkMode: NetworkMode = .preferred
     ) async throws {
         Logger.info(
             "Creating VM",
@@ -804,7 +804,7 @@ final class LumeController {
         ipsw: String?,
         storage: String? = nil,
         unattendedConfig: UnattendedConfig? = nil,
-        networkMode: NetworkMode = .nat,
+        networkMode: NetworkMode = .preferred,
         telemetryTransport: TelemetryTransport = .http
     ) throws {
         Logger.info(
@@ -939,7 +939,7 @@ final class LumeController {
         noDisplay: Bool = true,
         vncPort: Int = 0,
         vmDir: VMDirectory? = nil,
-        networkMode: NetworkMode = .nat
+        networkMode: NetworkMode = .preferred
     ) async throws {
         Logger.info(
             "Creating VM (internal)",
@@ -1187,6 +1187,7 @@ final class LumeController {
         memory: UInt64? = nil,
         diskSize: UInt64? = nil,
         display: String? = nil,
+        networkMode: NetworkMode? = nil,
         machineIdentifier: String? = nil,
         macAddress: String? = nil,
         storage: String? = nil,
@@ -1210,6 +1211,7 @@ final class LumeController {
                 "memory": memory.map { "\($0 / 1024 / 1024)MB" } ?? "unchanged",
                 "disk_size": diskSize.map { "\($0 / 1024 / 1024)MB" } ?? "unchanged",
                 "display": display ?? "unchanged",
+                "network_mode": networkMode?.description ?? "unchanged",
                 "machine_identifier": machineIdentifier ?? "unchanged",
                 "mac_address": macAddress ?? "unchanged",
             ])
@@ -1219,6 +1221,14 @@ final class LumeController {
                 normalizedName, storage: storage)
 
             let vm = try get(name: normalizedName, storage: actualLocation)
+
+            if networkMode != nil {
+                try validateNotProvisioning(vm.vmDirContext.dir, name: normalizedName)
+                if dryRun { throw ValidationError("Cannot combine network changes with --dry-run") }
+                guard RunOwner.lockHeld(vm.vmDirContext.dir.configPath.url) == false else {
+                    throw VMError.alreadyRunning(normalizedName)
+                }
+            }
 
             // Apply settings in order
             if let cpu = cpu {
@@ -1235,6 +1245,9 @@ final class LumeController {
             }
             if let display = display {
                 try vm.setDisplay(display)
+            }
+            if let networkMode = networkMode {
+                try vm.setNetworkMode(networkMode)
             }
             if let machineIdentifier = machineIdentifier {
                 try vm.setMachineIdentifier(Self.parseMachineIdentifier(machineIdentifier))
@@ -1881,7 +1894,7 @@ final class LumeController {
         memorySize: UInt64,
         diskSize: UInt64,
         display: String,
-        networkMode: NetworkMode = .nat
+        networkMode: NetworkMode = .preferred
     ) async throws -> VM {
         let config = try VMConfig(
             os: os,

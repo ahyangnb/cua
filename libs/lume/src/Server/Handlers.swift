@@ -359,6 +359,7 @@ extension Server {
                 memory: sizes.memory,
                 diskSize: sizes.diskSize,
                 display: sizes.display?.string,
+                networkMode: sizes.networkMode,
                 storage: request.storage,
                 noBackup: request.noBackup ?? false,
                 keepBackup: request.keepBackup ?? false,

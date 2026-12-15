@@ -21,6 +21,9 @@ struct Set: AsyncParsableCommand {
     @Option(help: "New display resolution in format WIDTHxHEIGHT.")
     var display: VMDisplayResolution?
 
+    @Option(help: "New network mode: 'wifi' (bridged to host Wi-Fi), 'nat', 'bridged', or 'bridged:<interface>'. Takes effect on the next start; the engine needs Apple's com.apple.vm.networking entitlement for bridged modes.")
+    var network: String?
+
     @Option(
         help:
             "New machine identifier: 'random' for a freshly generated one, or a base64 identifier (from `lume get --format json`) to pin this VM to an existing machine identity. macOS VMs only; the VM must be stopped. Software that licenses per-machine (e.g. Unity) treats a changed identifier as a new machine, so pinning several throwaway clones to one identifier keeps them all on a single activation."
@@ -57,12 +60,25 @@ struct Set: AsyncParsableCommand {
             throw ValidationError("--no-backup and --keep-backup cannot be used together")
         }
         let vmController = LumeController()
+        let networkMode: NetworkMode?
+        if let network {
+            guard let mode = NetworkMode.parse(network) else {
+                throw ValidationError(
+                    "Invalid network mode '\(network)'. Expected 'wifi', 'nat', 'bridged', or 'bridged:<interface>'."
+                )
+            }
+            try mode.checkStorable()
+            networkMode = mode
+        } else {
+            networkMode = nil
+        }
         try vmController.updateSettings(
             name: name,
             cpu: cpu,
             memory: memory,
             diskSize: diskSize,
             display: display?.string,
+            networkMode: networkMode,
             machineIdentifier: machineIdentifier,
             macAddress: macAddress,
             storage: storage,
